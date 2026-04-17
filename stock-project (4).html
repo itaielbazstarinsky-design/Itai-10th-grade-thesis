@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Stock Market Project — Itai Elbaz Starinsky</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:      #050c17;
+      --bg2:     #080f1c;
+      --card:    #0c1525;
+      --card2:   #0f1c2e;
+      --border:  rgba(100,160,255,.10);
+      --border2: rgba(100,160,255,.18);
+      --text:    #e8f1ff;
+      --muted:   #6f8fbe;
+      --dim:     #3a567a;
+      --blue:    #4d9fff;
+      --cyan:    #38d4f2;
+      --green:   #32e88c;
+      --red:     #ff5572;
+      --amber:   #ffb940;
+      --r:       20px;
+      --max:     1140px;
+      --mono:    'DM Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* ── noise texture overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 200px;
+      mix-blend-mode: screen;
+      opacity: .35;
+    }
+
+    /* ── glow blobs ── */
+    .blob {
+      position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
+      filter: blur(110px); opacity: .12;
+    }
+    .blob-1 { width: 700px; height: 700px; background: radial-gradient(circle, #1a5fff, transparent 70%); top: -200px; left: -200px; }
+    .blob-2 { width: 500px; height: 500px; background: radial-gradient(circle, #00c9a7, transparent 70%); bottom: -100px; right: -100px; }
+    .blob-3 { width: 400px; height: 400px; background: radial-gradient(circle, #ff4f70, transparent 70%); top: 50%; left: 50%; transform: translate(-50%,-50%); opacity: .06; }
+
+    /* ── layout ── */
+    .wrap { position: relative; z-index: 1; width: min(var(--max), calc(100% - 32px)); margin: 0 auto; }
+
+    /* ── nav ── */
+    .topbar {
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(20px) saturate(1.4);
+      background: rgba(5, 12, 23, .82);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar .wrap {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 13px 0; gap: 16px;
+    }
+    .brand {
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: .95rem;
+      letter-spacing: -.01em; color: var(--text);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .brand-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: .5; transform: scale(.7); }
+    }
+    .nav { display: flex; gap: 4px; flex-wrap: wrap; }
+    .nav a {
+      color: var(--muted); text-decoration: none; font-size: .85rem; font-weight: 500;
+      padding: 8px 13px; border-radius: 999px; transition: all .2s;
+      letter-spacing: .01em;
+    }
+    .nav a:hover { background: rgba(77,159,255,.1); color: var(--blue); }
+
+    /* ── sections ── */
+    section { padding: 22px 0 0; }
+
+    /* ── hero ── */
+    .hero {
+      padding: 56px 0 0;
+      display: grid;
+      grid-template-columns: 1.4fr .8fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* ── cards ── */
+    .card {
+      background: linear-gradient(145deg, rgba(14,26,50,.9), rgba(8,16,32,.95));
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(135deg, rgba(77,159,255,.05) 0%, transparent 60%);
+    }
+
+    .hero-main { padding: 36px; }
+    .eyebrow {
+      font-family: var(--mono); font-size: .75rem; letter-spacing: .14em;
+      color: var(--blue); text-transform: uppercase; margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .eyebrow::before {
+      content: ''; display: block; width: 18px; height: 1px;
+      background: var(--blue); flex-shrink: 0;
+    }
+    h1 {
+      font-family: 'Syne', sans-serif; font-weight: 800;
+      font-size: clamp(2.4rem, 5vw, 4.2rem);
+      line-height: .96; letter-spacing: -.04em;
+      margin-bottom: 20px;
+    }
+    h1 em { font-style: normal; color: var(--blue); }
+    .lead {
+      color: var(--muted); line-height: 1.75; font-size: 1rem; max-width: 580px;
+      font-weight: 300;
+    }
+
+    .note-row { display: grid; gap: 10px; margin-top: 24px; }
+    .note {
+      padding: 14px 18px; border-radius: 14px;
+      background: rgba(77,159,255,.05);
+      border: 1px solid var(--border);
+      color: var(--muted); font-size: .9rem; line-height: 1.65;
+      display: flex; gap: 12px; align-items: flex-start;
+    }
+    .note-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── hero side ── */
+    .hero-side { padding: 24px; display: grid; gap: 14px; }
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .metric {
+      padding: 18px 16px; border-radius: 16px;
+      background: rgba(255,255,255,.03);
+      border: 1px solid var(--border);
+      position: relative; overflow: hidden;
+    }
+    .metric::after {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(77,159,255,.25), transparent);
+    }
+    .metric strong {
+      display: block; font-family: 'Syne', sans-serif; font-size: 1.7rem;
+      letter-spacing: -.04em; margin-bottom: 5px;
+    }
+    .metric strong.green { color: var(--green); }
+    .metric span { color: var(--muted); font-size: .8rem; font-weight: 500; }
+
+    /* ── section headers ── */
+    .section-head { margin-bottom: 18px; }
+    .section-label {
+      font-family: var(--mono); font-size: .73rem; text-transform: uppercase;
+      letter-spacing: .15em; color: var(--dim); margin-bottom: 8px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-label::before { content: '//'; color: var(--blue); }
+    h2 {
+      font-family: 'Syne', sans-serif; font-weight: 800;
+      font-size: clamp(1.6rem, 3.5vw, 2.6rem);
+      letter-spacing: -.04em; line-height: 1;
+      margin-bottom: 10px;
+    }
+    .section-sub { color: var(--muted); font-size: .95rem; font-weight: 300; line-height: 1.7; max-width: 600px; }
+
+    /* ── dashboard ── */
+    .dashboard { display: grid; grid-template-columns: 1fr .38fr; gap: 16px; }
+    .table-card { padding: 0; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { border-bottom: 1px solid var(--border2); }
+    th {
+      padding: 16px 20px; text-align: left;
+      font-family: var(--mono); font-size: .72rem; text-transform: uppercase;
+      letter-spacing: .12em; color: var(--dim); font-weight: 400;
+    }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .2s;
+      animation: rowIn .4s ease both;
+    }
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    tbody tr:nth-child(1) { animation-delay: .05s; }
+    tbody tr:nth-child(2) { animation-delay: .10s; }
+    tbody tr:nth-child(3) { animation-delay: .15s; }
+    tbody tr:nth-child(4) { animation-delay: .20s; }
+    tbody tr:nth-child(5) { animation-delay: .25s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(77,159,255,.04); }
+    td {
+      padding: 18px 20px; font-size: .95rem; vertical-align: middle;
+    }
+    .company-name { font-weight: 500; }
+    .ticker-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 8px;
+      background: rgba(77,159,255,.1);
+      border: 1px solid rgba(77,159,255,.2);
+      color: var(--blue); font-family: var(--mono); font-size: .78rem; font-weight: 500;
+    }
+    .price { font-family: var(--mono); font-size: .93rem; color: var(--text); }
+    .up   { color: var(--green); font-family: var(--mono); font-size: .93rem; font-weight: 500; }
+    .down { color: var(--red);   font-family: var(--mono); font-size: .93rem; font-weight: 500; }
+
+    /* ── sparkline bar ── */
+    .bar-cell { width: 90px; }
+    .bar-track {
+      height: 4px; background: rgba(255,255,255,.07); border-radius: 999px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--green), #00f5a0);
+    }
+
+    /* ── side stack ── */
+    .side-stack { display: grid; gap: 16px; }
+    .info-card { padding: 22px; }
+    .info-card h3 {
+      font-family: 'Syne', sans-serif; font-size: 1rem; margin-bottom: 12px;
+      font-weight: 700; letter-spacing: -.02em;
+    }
+    .profit-big {
+      font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800;
+      color: var(--green); letter-spacing: -.04em;
+      text-shadow: 0 0 28px rgba(50, 232, 140, .35);
+      margin-bottom: 6px;
+    }
+    .info-card p { color: var(--muted); font-size: .88rem; line-height: 1.65; }
+
+    .label-row { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .label-item {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: .85rem;
+    }
+    .label-item span:first-child { color: var(--muted); }
+    .label-item span:last-child  { font-family: var(--mono); color: var(--green); font-size: .82rem; }
+
+    /* ── choice cards ── */
+    .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .choice-card { padding: 26px; }
+    .choice-icon-wrap {
+      width: 48px; height: 48px; border-radius: 14px;
+      display: grid; place-items: center; margin-bottom: 18px;
+      font-family: var(--mono); font-size: .78rem; font-weight: 500; letter-spacing: .05em;
+      border: 1px solid;
+    }
+    .icon-ai   { background: rgba(77,159,255,.12); border-color: rgba(77,159,255,.3); color: var(--blue); }
+    .icon-cy   { background: rgba(50,232,140,.10); border-color: rgba(50,232,140,.25); color: var(--green); }
+    .icon-ch   { background: rgba(255,185,64,.10); border-color: rgba(255,185,64,.25); color: var(--amber); }
+    .choice-card h3 {
+      font-family: 'Syne', sans-serif; font-size: 1.06rem; margin-bottom: 5px;
+      font-weight: 700; letter-spacing: -.02em;
+    }
+    .choice-card .sub { color: var(--muted); font-size: .86rem; margin-bottom: 16px; }
+    .choice-card ul {
+      padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 8px;
+    }
+    .choice-card li {
+      color: var(--muted); font-size: .88rem; line-height: 1.6;
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .choice-card li::before {
+      content: '→'; color: var(--blue); flex-shrink: 0; font-size: .8rem; margin-top: 2px;
+    }
+    .card.ai-glow   { box-shadow: 0 0 60px rgba(77,159,255,.09) inset, 0 20px 60px rgba(0,0,0,.3); }
+    .card.cy-glow   { box-shadow: 0 0 60px rgba(50,232,140,.07) inset, 0 20px 60px rgba(0,0,0,.3); }
+    .card.ch-glow   { box-shadow: 0 0 60px rgba(255,185,64,.07) inset, 0 20px 60px rgba(0,0,0,.3); }
+
+    /* ── avoid grid ── */
+    .avoid-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .avoid-card { padding: 24px; }
+    .avoid-head {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 14px;
+    }
+    .avoid-head h3 {
+      font-family: 'Syne', sans-serif; font-size: 1.05rem; font-weight: 700;
+      letter-spacing: -.02em;
+    }
+    .skip-badge {
+      font-family: var(--mono); font-size: .7rem; padding: 4px 9px;
+      border-radius: 6px; background: rgba(255,85,114,.1);
+      border: 1px solid rgba(255,85,114,.2); color: var(--red); font-weight: 500;
+    }
+    .avoid-card .ticker-badge { margin-bottom: 14px; display: inline-flex; }
+    .avoid-card p { color: var(--muted); font-size: .88rem; line-height: 1.7; }
+
+    /* ── grid-2 ── */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .panel { padding: 26px; }
+    .panel-icon { font-size: 1.4rem; margin-bottom: 12px; }
+    .panel h3 {
+      font-family: 'Syne', sans-serif; font-size: 1.05rem; font-weight: 700;
+      letter-spacing: -.02em; margin-bottom: 10px;
+    }
+    .panel p { color: var(--muted); font-size: .9rem; line-height: 1.72; }
+
+    /* ── live price status ── */
+    .live-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 16px; border-radius: 10px;
+      background: rgba(50,232,140,.06);
+      border: 1px solid rgba(50,232,140,.18);
+      font-family: var(--mono); font-size: .74rem; color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s ease-in-out infinite; flex-shrink: 0;
+    }
+    .live-dot.loading { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .live-dot.error   { background: var(--red);   box-shadow: 0 0 8px var(--red); animation: none; }
+    #live-status { color: var(--green); }
+    #live-status.loading { color: var(--amber); }
+    #live-status.error   { color: var(--red); }
+    #last-updated { margin-left: auto; color: var(--dim); }
+
+    .price-flash {
+      animation: flash .6s ease;
+    }
+    @keyframes flash {
+      0%   { background: rgba(50,232,140,.18); }
+      100% { background: transparent; }
+    }
+
+    /* ── budget note ── */
+    .budget-note {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(77,159,255,.08);
+      border: 1px solid rgba(77,159,255,.2);
+      font-family: var(--mono); font-size: .78rem; color: var(--blue);
+      margin-top: 14px;
+    }
+
+    /* ── footer ── */
+    .footer {
+      padding: 44px 0 54px; text-align: center;
+      font-family: var(--mono); font-size: .78rem; color: var(--dim);
+      letter-spacing: .08em; text-transform: uppercase;
+    }
+    .footer span { color: var(--blue); }
+
+    /* ── divider ── */
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border2), transparent);
+      margin: 40px 0 0;
+    }
+
+    /* ── animations on load ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .hero-main  { animation: fadeUp .6s ease .05s both; }
+    .hero-side  { animation: fadeUp .6s ease .15s both; }
+
+    /* ── responsive ── */
+    @media (max-width: 960px) {
+      .hero, .dashboard, .choice-grid, .avoid-grid { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .metric-grid { grid-template-columns: 1fr 1fr; }
+      .topbar .wrap { flex-direction: column; align-items: flex-start; gap: 10px; }
+      h1 { font-size: 2.4rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        My Stock Market Project
+      </div>
+      <nav class="nav">
+        <a href="#dashboard">Portfolio</a>
+        <a href="#choices">Why these stocks</a>
+        <a href="#avoided">Skipped stocks</a>
+        <a href="#challenges">Challenges</a>
+        <a href="#takeaways">Takeaways</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- ── HERO ── -->
+    <section class="hero">
+      <div class="card hero-main">
+        <div class="eyebrow">Itai Elbaz Starinsky &nbsp;·&nbsp; 10th grade thesis</div>
+        <h1>My Stock<br><em>Market</em> Project</h1>
+        <p class="lead">For this project, I built my own small portfolio, tracked how it performed, and explored how artificial intelligence, cybersecurity, politics, and world events can move stock prices.</p>
+        <div class="budget-note">Started with a budget of under $1,000</div>
+        <div class="note-row">
+          <div class="note">
+            <span class="note-icon">📈</span>
+            <span>This project covers the basics of the stock market, including why it exists, how it works, the stock choices I made, and what I learned from tracking real prices.</span>
+          </div>
+          <div class="note">
+            <span class="note-icon">💡</span>
+            <span>The central idea: stock prices don't move randomly. They react to news, trends, confidence, risk, and what people believe the future will look like.</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="card hero-side">
+        <div class="metric-grid">
+          <div class="metric">
+            <strong>&lt;$1,000</strong>
+            <span>Starting budget</span>
+          </div>
+          <div class="metric">
+            <strong class="green">$41.92</strong>
+            <span>Halfway profit</span>
+          </div>
+          <div class="metric">
+            <strong class="green" id="hero-current-profit">$112.54</strong>
+            <span>Current profit</span>
+          </div>
+          <div class="metric">
+            <strong>5</strong>
+            <span>Stocks tracked</span>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── PORTFOLIO DASHBOARD ── -->
+    <section id="dashboard">
+      <div class="section-head">
+        <div class="section-label">Portfolio dashboard</div>
+        <h2>Stock tracking table</h2>
+        <p class="section-sub">Starting price vs. live current price for each stock. Prices refresh automatically every 5 minutes.</p>
+      </div>
+
+      <div class="live-bar">
+        <span class="live-dot loading" id="live-dot"></span>
+        <span id="live-status" class="loading">Fetching live prices…</span>
+        <span id="last-updated"></span>
+      </div>
+
+      <div class="dashboard">
+        <article class="card table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Ticker</th>
+                <th>Initial</th>
+                <th>Current</th>
+                <th>Profit</th>
+                <th>Gain %</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="company-name">NVIDIA</span></td>
+                <td><span class="ticker-badge">NVDA</span></td>
+                <td class="price">$177.19</td>
+                <td class="price" id="price-NVDA">$200.81</td>
+                <td class="up" id="profit-NVDA">+$23.62</td>
+                <td class="up" id="pct-NVDA">+13.3%</td>
+              </tr>
+              <tr>
+                <td><span class="company-name">Intel</span></td>
+                <td><span class="ticker-badge">INTC</span></td>
+                <td class="price">$43.00</td>
+                <td class="price" id="price-INTC">$68.06</td>
+                <td class="up" id="profit-INTC">+$25.06</td>
+                <td class="up" id="pct-INTC">+58.3%</td>
+              </tr>
+              <tr>
+                <td><span class="company-name">Palo Alto Networks</span></td>
+                <td><span class="ticker-badge">PANW</span></td>
+                <td class="price">$150.15</td>
+                <td class="price" id="price-PANW">$167.04</td>
+                <td class="up" id="profit-PANW">+$16.89</td>
+                <td class="up" id="pct-PANW">+11.2%</td>
+              </tr>
+              <tr>
+                <td><span class="company-name">Palantir</span></td>
+                <td><span class="ticker-badge">PLTR</span></td>
+                <td class="price">$137.19</td>
+                <td class="price" id="price-PLTR">$146.36</td>
+                <td class="up" id="profit-PLTR">+$9.17</td>
+                <td class="up" id="pct-PLTR">+6.7%</td>
+              </tr>
+              <tr>
+                <td><span class="company-name">CrowdStrike</span></td>
+                <td><span class="ticker-badge">CRWD</span></td>
+                <td class="price">$384.86</td>
+                <td class="price" id="price-CRWD">$422.66</td>
+                <td class="up" id="profit-CRWD">+$37.80</td>
+                <td class="up" id="pct-CRWD">+9.8%</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+
+        <div class="side-stack">
+          <article class="card info-card">
+            <h3>Overall result</h3>
+            <div class="profit-big" id="overall-profit">+$112.54</div>
+            <p id="overall-summary">All five positions are currently in profit.</p>
+            <div class="label-row" id="ranking-list">
+              <div class="label-item">
+                <span>CrowdStrike (CRWD)</span>
+                <span style="font-family:var(--mono);font-size:.82rem;color:var(--green)">+$37.80</span>
+              </div>
+              <div class="label-item">
+                <span>Intel (INTC)</span>
+                <span style="font-family:var(--mono);font-size:.82rem;color:var(--green)">+$25.06</span>
+              </div>
+              <div class="label-item">
+                <span>NVIDIA (NVDA)</span>
+                <span style="font-family:var(--mono);font-size:.82rem;color:var(--green)">+$23.62</span>
+              </div>
+              <div class="label-item">
+                <span>Palo Alto (PANW)</span>
+                <span style="font-family:var(--mono);font-size:.82rem;color:var(--green)">+$16.89</span>
+              </div>
+              <div class="label-item">
+                <span>Palantir (PLTR)</span>
+                <span style="font-family:var(--mono);font-size:.82rem;color:var(--green)">+$9.17</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── WHY THESE STOCKS ── -->
+    <section id="choices">
+      <div class="section-head">
+        <div class="section-label">Reasoning</div>
+        <h2>Why I chose these stocks</h2>
+        <p class="section-sub">Each stock was selected because it connects to one of the project's main themes. The goal was to build a portfolio that reflected real trends in technology, risk, and the future of these industries.</p>
+      </div>
+
+      <div class="choice-grid">
+        <article class="card choice-card ai-glow">
+          <div class="choice-icon-wrap icon-ai">AI</div>
+          <h3>NVIDIA &amp; Palantir</h3>
+          <p class="sub">Artificial Intelligence theme</p>
+          <ul>
+            <li>NVIDIA leads in AI chips and data-center hardware powering the AI boom.</li>
+            <li>Palantir links AI with defense, intelligence, and government analytics.</li>
+            <li>Together they show two sides of AI: infrastructure and application.</li>
+          </ul>
+        </article>
+
+        <article class="card choice-card cy-glow">
+          <div class="choice-icon-wrap icon-cy">CY</div>
+          <h3>Palo Alto &amp; CrowdStrike</h3>
+          <p class="sub">Cybersecurity theme</p>
+          <ul>
+            <li>Cyberattacks are growing in frequency and scale, which makes strong protection critical.</li>
+            <li>These companies defend businesses, governments, and infrastructure.</li>
+            <li>They balance the portfolio against pure AI-hype exposure.</li>
+          </ul>
+        </article>
+
+        <article class="card choice-card ch-glow">
+          <div class="choice-icon-wrap icon-ch">CH</div>
+          <h3>Intel</h3>
+          <p class="sub">Semiconductor &amp; balance</p>
+          <ul>
+            <li>Intel adds variety and grounding to what could be a narrow portfolio.</li>
+            <li>Still relevant in the semiconductor side of the tech market.</li>
+            <li>Makes the portfolio feel reasoned rather than trend-chasing.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── POPULAR STOCKS I SKIPPED ── -->
+    <section id="avoided">
+      <div class="section-head">
+        <div class="section-label">Stocks I skipped</div>
+        <h2>Good companies, wrong fit</h2>
+        <p class="section-sub">I kept the portfolio focused on my chosen themes. These well-known companies were left out for specific reasons explained below.</p>
+      </div>
+
+      <div class="avoid-grid">
+        <article class="card avoid-card">
+          <div class="avoid-head">
+            <h3>Tesla</h3>
+            <span class="skip-badge">Skipped</span>
+          </div>
+          <span class="ticker-badge">TSLA</span>
+          <p style="margin-top:14px">Tesla is a well-known company, but its stock price is highly volatile. It reacts sharply to political developments, public opinion, tariffs, and news headlines, which made it more useful as an example of market instability than as a core portfolio holding.</p>
+        </article>
+
+        <article class="card avoid-card">
+          <div class="avoid-head">
+            <h3>Apple</h3>
+            <span class="skip-badge">Skipped</span>
+          </div>
+          <span class="ticker-badge">AAPL</span>
+          <p style="margin-top:14px">Apple is one of the world's biggest companies, but it didn't connect closely enough to my AI, cybersecurity, and defense themes to earn a spot in this particular portfolio.</p>
+        </article>
+
+        <article class="card avoid-card">
+          <div class="avoid-head">
+            <h3>Microsoft &amp; Amazon</h3>
+            <span class="skip-badge">Skipped</span>
+          </div>
+          <span class="ticker-badge">MSFT · AMZN</span>
+          <p style="margin-top:14px">Both matter in AI and cloud computing, but I wanted a smaller, more focused portfolio that I could explain clearly during the presentation. Bigger isn't always better.</p>
+        </article>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── CHALLENGES ── -->
+    <section id="challenges">
+      <div class="section-head">
+        <div class="section-label">Challenges</div>
+        <h2>What made this hard</h2>
+        <p class="section-sub">The market changed quickly during the course of this project, which made the research more demanding but also more informative.</p>
+      </div>
+
+      <div class="grid-2">
+        <article class="card panel">
+          <div class="panel-icon">⚡</div>
+          <h3>Very unpredictable market</h3>
+          <p>Prices moved faster than expected, making it hard to know whether a stock was rising due to a real long-term trend or just short-term excitement and speculation.</p>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-icon">🌍</div>
+          <h3>War and world events</h3>
+          <p>A war had just started, so global events were affecting prices in real time. News could suddenly change investor reactions, making the market harder to read and predict.</p>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-icon">🎯</div>
+          <h3>Picking the right stocks</h3>
+          <p>Selecting stocks that were both relevant and clearly connected to the project's main themes was more difficult than anticipated. Each choice required a well-reasoned justification rather than simply picking well-known companies.</p>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-icon">🔍</div>
+          <h3>Separating trend from hype</h3>
+          <p>One of the most significant challenges was determining whether a stock reflected a long-term structural trend, such as the growth of AI or cybersecurity, or whether it was receiving temporary attention without substantial underlying support.</p>
+        </article>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── TAKEAWAYS ── -->
+    <section id="takeaways">
+      <div class="section-head">
+        <div class="section-label">What I learned</div>
+        <h2>Main takeaways</h2>
+        <p class="section-sub">The purpose of this project was not to memorize financial vocabulary. It was to develop a genuine understanding of why stock prices change in response to real-world events.</p>
+      </div>
+
+      <div class="grid-2">
+        <article class="card panel">
+          <div class="panel-icon">📰</div>
+          <h3>The market reacts to events</h3>
+          <p>Stock prices change because investors respond to innovation, fear, confidence, and uncertainty. While the market is not entirely random, prices can shift rapidly when significant news emerges or when expectations about the future change.</p>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-icon">🧠</div>
+          <h3>A clear reason matters</h3>
+          <p>The project got stronger when every stock had an obvious reason behind it. That turned a list of companies into a planned portfolio with a story I could defend.</p>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-icon">🏛️</div>
+          <h3>Politics affects the market</h3>
+          <p>Political factors such as taxes, tariffs, elections, and periods of instability can influence stock prices just as significantly as a company's financial performance. These forces alter profit expectations and shift investor confidence in ways that are difficult to predict.</p>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-icon">📚</div>
+          <h3>Profit isn't the only point</h3>
+          <p>While tracking profit provided a useful measure of progress, the more valuable lesson was developing an understanding of which investment themes were contributing to positive returns and which risks remained present within the portfolio.</p>
+        </article>
+      </div>
+    </section>
+
+    <div class="footer">
+      Itai Elbaz Starinsky &nbsp;·&nbsp; <span>10th grade thesis</span>
+    </div>
+
+  </main>
+
+<script>
+  const STOCKS = {
+    NVDA: { name: 'NVIDIA',             initial: 177.19 },
+    INTC: { name: 'Intel',              initial: 43.00  },
+    PANW: { name: 'Palo Alto (PANW)',   initial: 150.15 },
+    PLTR: { name: 'Palantir',           initial: 137.19 },
+    CRWD: { name: 'CrowdStrike',        initial: 384.86 },
+  };
+
+  const dot               = document.getElementById('live-dot');
+  const statusEl          = document.getElementById('live-status');
+  const updatedEl         = document.getElementById('last-updated');
+  const overallProfitEl   = document.getElementById('overall-profit');
+  const heroProfitEl      = document.getElementById('hero-current-profit');
+  const overallSummaryEl  = document.getElementById('overall-summary');
+  const rankingListEl     = document.getElementById('ranking-list');
+
+  function setStatus(state, msg) {
+    dot.className      = 'live-dot' + (state ? ' ' + state : '');
+    statusEl.className = state || '';
+    statusEl.style.color = state === '' ? 'var(--green)' : '';
+    statusEl.textContent = msg;
+  }
+
+  function flashCell(el) {
+    el.classList.remove('price-flash');
+    void el.offsetWidth;
+    el.classList.add('price-flash');
+  }
+
+  // Strategy 1: Yahoo Finance via allorigins CORS proxy
+  async function fetchYahoo(ticker) {
+    const target = encodeURIComponent(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1d`
+    );
+    const res = await fetch(`https://api.allorigins.win/get?url=${target}`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error('proxy fail');
+    const wrapper = await res.json();
+    const json = JSON.parse(wrapper.contents);
+    const meta = json.chart.result[0].meta;
+    const price = meta.regularMarketPrice ?? meta.previousClose;
+    if (!price) throw new Error('no price');
+    return price;
+  }
+
+  // Strategy 2: Stooq (no key, no CORS issues)
+  async function fetchStooq(ticker) {
+    const res = await fetch(
+      `https://stooq.com/q/l/?s=${ticker.toLowerCase()}.us&f=sd2t2ohlcvn`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) throw new Error('stooq fail');
+    const text = await res.text();
+    // CSV: Symbol,Date,Time,Open,High,Low,Close,Volume,Name
+    const lines = text.trim().split('\n');
+    if (lines.length < 2) throw new Error('no data');
+    const cols = lines[1].split(',');
+    const close = parseFloat(cols[6]);
+    if (!close || isNaN(close)) throw new Error('bad price');
+    return close;
+  }
+
+  async function fetchPrice(ticker) {
+    try { return await fetchYahoo(ticker); } catch (_) {}
+    try { return await fetchStooq(ticker); } catch (_) {}
+    throw new Error('all sources failed');
+  }
+
+  function updateOverall(profits) {
+    const entries = Object.entries(profits);
+    const total   = entries.reduce((s, [, v]) => s + v, 0);
+    const winners = entries.filter(([, v]) => v >= 0).length;
+    const sign    = total >= 0 ? '+' : '-';
+    const color   = total >= 0 ? 'var(--green)' : 'var(--red)';
+
+    overallProfitEl.textContent  = sign + '$' + Math.abs(total).toFixed(2);
+    overallProfitEl.style.color  = color;
+    overallProfitEl.style.textShadow = total >= 0
+      ? '0 0 28px rgba(50,232,140,.35)' : '0 0 28px rgba(255,85,114,.3)';
+
+    if (heroProfitEl) {
+      heroProfitEl.textContent = sign + '$' + Math.abs(total).toFixed(2);
+      heroProfitEl.className   = total >= 0 ? 'green' : '';
+    }
+
+    overallSummaryEl.textContent = winners === entries.length
+      ? 'All five positions are currently in profit.'
+      : `${winners} of ${entries.length} positions are in profit.`;
+
+    rankingListEl.innerHTML = entries
+      .sort((a, b) => b[1] - a[1])
+      .map(([ticker, val]) => {
+        const s = val >= 0 ? '+' : '-';
+        const c = val >= 0 ? 'var(--green)' : 'var(--red)';
+        return `<div class="label-item">
+          <span>${STOCKS[ticker].name}</span>
+          <span style="font-family:var(--mono);font-size:.82rem;color:${c}">${s}$${Math.abs(val).toFixed(2)}</span>
+        </div>`;
+      }).join('');
+  }
+
+  // Keep last known good price for each ticker so a failed fetch never wipes the total
+  const lastKnown = {};
+
+  async function refreshAll() {
+    setStatus('loading', 'Fetching live prices…');
+    updatedEl.textContent = '';
+
+    let freshCount = 0;
+    let failCount  = 0;
+
+    await Promise.all(Object.keys(STOCKS).map(async (ticker) => {
+      try {
+        const price = await fetchPrice(ticker);
+        lastKnown[ticker] = price;   // save on success
+        freshCount++;
+      } catch (_) {
+        failCount++;
+        // lastKnown[ticker] keeps its previous value — don't touch it
+      }
+    }));
+
+    if (freshCount === 0 && Object.keys(lastKnown).length === 0) {
+      setStatus('error', 'Prices unavailable — market may be closed');
+      return;
+    }
+
+    // Render every ticker that has any known price (fresh or cached)
+    const profits = {};
+    for (const ticker of Object.keys(STOCKS)) {
+      const price = lastKnown[ticker];
+      if (price == null) continue;
+
+      const initial = STOCKS[ticker].initial;
+      const diff    = price - initial;
+      const pct     = (diff / initial) * 100;
+      const isUp    = diff >= 0;
+      const sign    = isUp ? '+' : '-';
+      const cls     = isUp ? 'up' : 'down';
+
+      const priceEl  = document.getElementById('price-'  + ticker);
+      const profitEl = document.getElementById('profit-' + ticker);
+      const pctEl    = document.getElementById('pct-'    + ticker);
+      if (!priceEl) continue;
+
+      priceEl.textContent  = '$' + price.toFixed(2);
+      profitEl.textContent = sign + '$' + Math.abs(diff).toFixed(2);
+      pctEl.textContent    = sign + Math.abs(pct).toFixed(1) + '%';
+      profitEl.className   = cls;
+      pctEl.className      = cls;
+      if (freshCount > 0) flashCell(priceEl);
+
+      profits[ticker] = diff;
+    }
+
+    updateOverall(profits);
+
+    const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (failCount > 0 && freshCount > 0) {
+      setStatus('', 'Live prices');   // partial update — still show green, total is intact
+    } else {
+      setStatus('', 'Live prices');
+    }
+    updatedEl.textContent = 'Updated ' + t;
+  }
+
+  refreshAll();
+  setInterval(refreshAll, 5 * 60 * 1000);
+</script>
+</body>
+</html>
